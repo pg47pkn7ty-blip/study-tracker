@@ -307,6 +307,49 @@ export function deleteChapter(bookId, chapterId) {
   ]);
 }
 
+/* ================= Search ================= */
+
+/**
+ * Text as compared by search: lower case, no accents or punctuation, and one form
+ * for British and American spellings (oesophagus/esophagus, tumour/tumor).
+ */
+export const searchKey = (text) => String(text ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/ae|oe/g, 'e').replace(/our/g, 'or').trim();
+
+/**
+ * Pure. Topics where every word typed is found in the chapter, topic or subtopic
+ * name. Grouped by book and chapter, in list order:
+ * [{ subjectId, book, chapter, number, topics }]. Subtopics come with their topic.
+ */
+export function searchTopics(query, books, topics) {
+  const words = searchKey(query).split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const matches = (...names) => {
+    const text = searchKey(names.join(' '));
+    return words.every((w) => text.includes(w));
+  };
+  const children = new Map();
+  for (const t of topics) if (t.parentId) children.set(t.parentId, [...(children.get(t.parentId) || []), t]);
+
+  const collect = (list, chapterName = '') => list.filter((t) => !t.parentId).flatMap((t) => {
+    const subs = children.get(t.id) || [];
+    return matches(chapterName, t.name, ...subs.map((c) => c.name)) ? [t, ...subs] : [];
+  });
+  const groups = [];
+  const add = (group, chapterMatches) => { if (group.topics.length || chapterMatches) groups.push(group); };
+  for (const book of books) {
+    const own = topics.filter((t) => t.bookId === book.id);
+    book.chapters.forEach((chapter, i) => add({ subjectId: book.subjectId, book, chapter, number: i + 1,
+      topics: collect(own.filter((t) => t.chapterId === chapter.id), chapter.name) }, matches(chapter.name)));
+    add({ subjectId: book.subjectId, book, chapter: null, number: null, topics: collect(own.filter((t) => !t.chapterId)) });
+  }
+  const direct = topics.filter((t) => !t.bookId);
+  for (const subjectId of new Set(direct.map((t) => t.subjectId))) {
+    add({ subjectId, book: null, chapter: null, number: null, topics: collect(direct.filter((t) => t.subjectId === subjectId)) });
+  }
+  return groups;
+}
+
 /* ================= Topics ================= */
 
 /**

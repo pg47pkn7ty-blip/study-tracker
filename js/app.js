@@ -34,6 +34,9 @@ const ICONS = {
   stats: 'M5 20v-7M12 20V4M19 20v-10',
   data: 'M12 4v10m0 0-4-4m4 4 4-4M4 16v4h16v-4',
   back: 'M15 5l-7 7 7 7',
+  down: 'M6 9.5l6 6 6-6',
+  up: 'M6 14.5l6-6 6 6',
+  close: 'M6 6l12 12M18 6L6 18',
 };
 const icon = (name) => s('svg', {
   viewBox: '0 0 24 24', width: 24, height: 24, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8,
@@ -200,8 +203,10 @@ function field(label, control, hint) {
 }
 
 function select(options, value, props = {}) {
-  return h('select', { ...props, value },
-    options.map(([v, label]) => h('option', { value: v, selected: v === value }, label)));
+  const option = ([v, label]) => h('option', { value: v, selected: v === value }, label);
+  // An entry is [value, label], or { group, options } for a titled group.
+  return h('select', { ...props, value }, options.map((x) =>
+    (x.group ? h('optgroup', { label: x.group }, x.options.map(option)) : option(x))));
 }
 
 function namePrompt({ title, label, value = '', submitLabel = 'Save', save, extras, message }) {
@@ -263,10 +268,13 @@ function cleanPick(pick) {
 
 function topicOptions(subjectId, bookId) {
   const list = state.topics.filter((t) => t.subjectId === subjectId && t.bookId === (bookId || null));
-  return list.filter((t) => !t.parentId).flatMap((t) => [
+  const options = (chapterId) => list.filter((t) => !t.parentId && t.chapterId === chapterId).flatMap((t) => [
     [t.id, t.name],
     ...list.filter((c) => c.parentId === t.id).map((c) => [c.id, `\u2003${c.name}`]),
   ]);
+  const chapters = (store.findBook(bookId)?.chapters || [])
+    .map((c, i) => ({ group: `${i + 1}. ${c.name}`, options: options(c.id) }));
+  return [...options(null), ...chapters.filter((c) => c.options.length)];
 }
 
 /** Three linked menus. Book and topic menus appear only when there is something to choose. */
@@ -607,16 +615,66 @@ function progressRow(href, item, progress, extra) {
     h('p', { class: 'small muted' }, [progressText(progress), extra].filter(Boolean).join(', '))));
 }
 
+/* ---------- Search ---------- */
+
+const search = { route: '', text: '' };
+
+/**
+ * A search box above a screen's normal content. While there is text in the box,
+ * matching topics replace the content. scope: { subjectId } or { bookId } or {}.
+ */
+function searchable(scope, label, content) {
+  if (search.route !== location.hash) Object.assign(search, { route: location.hash, text: '' });
+  const books = state.books.filter((b) => (scope.bookId ? b.id === scope.bookId
+    : !scope.subjectId || b.subjectId === scope.subjectId));
+  const topics = state.topics.filter((t) => (scope.bookId ? t.bookId === scope.bookId
+    : !scope.subjectId || t.subjectId === scope.subjectId));
+  if (!topics.length && !books.some((b) => b.chapters.length)) return content;
+
+  const input = h('input', { type: 'search', value: search.text, placeholder: label, 'aria-label': label,
+    autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', enterkeyhint: 'search', 'data-key': 'search' });
+  const clear = h('button', { type: 'button', class: 'clear', 'aria-label': 'Clear search' }, icon('close'));
+  const summary = h('p', { class: 'small muted', role: 'status' });
+  const normal = h('div', null, content);
+  const results = h('div');
+
+  const draw = () => {
+    const active = Boolean(store.searchKey(search.text));
+    clear.hidden = !search.text;
+    normal.hidden = active;
+    results.hidden = !active;
+    summary.hidden = !active;
+    if (!active) { results.replaceChildren(); return; }
+    const groups = store.searchTopics(search.text, books, topics);
+    const count = groups.reduce((n, g) => n + g.topics.filter((t) => !t.parentId).length, 0);
+    summary.textContent = groups.length ? `${plural(count, 'topic')} found` : 'No match. Try fewer letters or another word.';
+    results.replaceChildren(...groups.map((g) => {
+      const place = [scope.bookId || scope.subjectId ? null : store.findSubject(g.subjectId)?.name,
+        scope.bookId ? null : g.book?.name].filter(Boolean).join(', ');
+      return h('section', { class: 'group' },
+        h('h2', { class: 'found' }, g.chapter ? `${g.number}. ${g.chapter.name}` : g.book ? 'No chapter' : 'Topics without a book'),
+        place ? h('p', { class: 'small muted' }, place) : null,
+        g.topics.length ? topicList(g.topics) : h('p', { class: 'small muted' }, 'No topics in this chapter yet.'));
+    }));
+  };
+  const set = (text) => { search.text = text; draw(); };
+  input.addEventListener('input', () => set(input.value));
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); }); // hides the keyboard
+  clear.addEventListener('click', () => { input.value = ''; set(''); input.focus(); });
+  draw();
+  return [h('div', { class: 'search' }, input, clear), summary, results, normal];
+}
+
 function subjectsView() {
   return [
     h('header', { class: 'head' }, h('h1', null, 'Subjects'),
       h('button', { type: 'button', class: 'btn', onClick: addSubject }, 'Add subject')),
     state.subjects.length
-      ? h('ul', { class: 'list' }, state.subjects.map((subject) => progressRow(
+      ? searchable({}, 'Search all topics', h('ul', { class: 'list' }, state.subjects.map((subject) => progressRow(
         `#/subject/${subject.id}`, subject,
         stats.topicProgress(state.topics, (t) => t.subjectId === subject.id),
         fmt(stats.totalMinutes(state.sessions.filter((x) => x.subjectId === subject.id))),
-      )))
+      ))))
       : empty('No subjects yet. Add your first one.',
         h('button', { type: 'button', class: 'btn primary', onClick: addSubject }, 'Add subject')),
   ];
@@ -648,7 +706,7 @@ function subjectView(id) {
     h('a', { class: 'back', href: '#/subjects' }, icon('back'), 'Subjects'),
     progressHead(subject, stats.topicProgress(state.topics, (t) => t.subjectId === id),
       state.sessions.filter((x) => x.subjectId === id), () => editSubject(subject)),
-    h('section', { class: 'section' },
+    searchable({ subjectId: id }, `Search ${subject.name}`, [h('section', { class: 'section' },
       h('div', { class: 'section-head' }, h('h2', null, 'Books'),
         h('button', { type: 'button', class: 'link', onClick: addBook }, 'Add book')),
       books.length ? h('ul', { class: 'list' }, books.map((book) => progressRow(
@@ -664,11 +722,14 @@ function subjectView(id) {
         h('button', { type: 'button', class: 'link', onClick: () => addTopics(place) }, 'Add topics')),
       loose.length ? topicList(loose) : empty(books.length
         ? 'None. Topics can also sit directly under the subject.'
-        : 'No topics yet. Add topics here, or add a book first.')),
+        : 'No topics yet. Add topics here, or add a book first.'))]),
   ];
 }
 
 /* ================= Book ================= */
+
+/** Chapters opened since the app started. All others stay folded. */
+const openChapters = new Set();
 
 function bookView(id) {
   const book = store.findBook(id);
@@ -681,29 +742,41 @@ function bookView(id) {
     save: (name) => store.saveBook(id, book.subjectId, name), message: 'Book saved',
     extras: [['Delete book', () => confirmDeleteBook(book), 'danger']] });
 
-  const group = (title, list, chapter) => {
+  const chapterRow = (chapter, number) => {
+    const key = chapter?.id || `loose-${id}`;
+    const list = topics.filter((t) => t.chapterId === (chapter?.id || null));
     const p = stats.topicProgress(list);
-    return h('section', { class: 'group' },
-      h('div', { class: 'group-head' },
-        chapter
-          ? h('button', { type: 'button', class: 'link', 'data-key': `chapter-${chapter.id}`,
-            'aria-label': `Edit chapter ${title}`, onClick: () => editChapter(book, chapter) }, title)
-          : h('h3', null, title),
-        h('button', { type: 'button', class: 'link small', 'aria-label': `Add topics to ${title}`,
-          onClick: () => addTopics({ ...place, chapterId: chapter?.id || null }) }, 'Add topics')),
-      p.total ? topicList(list) : h('p', { class: 'small muted' }, 'No topics in this chapter yet.'));
+    const title = chapter?.name || 'No chapter';
+    const isOpen = openChapters.has(key);
+    return h('li', null,
+      h('button', { type: 'button', class: 'row chapter', 'data-key': `chapter-${key}`, 'aria-expanded': String(isOpen),
+        onClick: () => { if (isOpen) openChapters.delete(key); else openChapters.add(key); render(); } },
+      h('span', { class: 'number' }, number ? `${number}.` : ''),
+      h('span', { class: 'title' }, title),
+      h('span', { class: 'small muted' }, p.total ? `${p.completed} of ${p.total}` : 'Empty'),
+      icon(isOpen ? 'up' : 'down')),
+      isOpen ? h('div', { class: 'chapter-body' },
+        p.total ? topicList(list) : h('p', { class: 'small muted' }, 'No topics in this chapter yet.'),
+        h('div', { class: 'btn-row' },
+          h('button', { type: 'button', class: 'btn', 'aria-label': `Add topics to ${title}`,
+            onClick: () => addTopics({ ...place, chapterId: chapter?.id || null }) }, 'Add topics'),
+          chapter ? h('button', { type: 'button', class: 'btn', 'aria-label': `Edit chapter ${title}`,
+            onClick: () => editChapter(book, chapter) }, 'Edit chapter') : null)) : null);
   };
 
   return [
     h('a', { class: 'back', href: `#/subject/${book.subjectId}` }, icon('back'), subject?.name || 'Subject'),
     progressHead(book, stats.topicProgress(topics), state.sessions.filter((x) => x.bookId === id), editBook),
-    h('div', { class: 'btn-row section' },
-      h('button', { type: 'button', class: 'btn', onClick: () => addChapters(id) }, 'Add chapters'),
-      h('button', { type: 'button', class: 'btn', onClick: () => addTopics(place) }, 'Add topics')),
-    !book.chapters.length && !topics.length
-      ? h('div', { class: 'section' }, empty('This book is empty. Add its chapters, or add topics directly.')) : null,
-    book.chapters.map((c) => group(c.name, topics.filter((t) => t.chapterId === c.id), c)),
-    loose.length ? group(book.chapters.length ? 'No chapter' : 'Topics', loose, null) : null,
+    searchable({ bookId: id }, 'Search topics and chapters', [
+      !book.chapters.length && !topics.length
+        ? h('div', { class: 'section' }, empty('This book is empty. Add its chapters, or add topics directly.')) : null,
+      book.chapters.length
+        ? h('ul', { class: 'list chapters' }, book.chapters.map((c, i) => chapterRow(c, i + 1)), loose.length ? chapterRow(null) : null)
+        : loose.length ? h('div', { class: 'chapters' }, topicList(loose)) : null,
+      h('div', { class: 'btn-row section' },
+        h('button', { type: 'button', class: 'btn', onClick: () => addChapters(id) }, 'Add chapters'),
+        h('button', { type: 'button', class: 'btn', onClick: () => { openChapters.add(`loose-${id}`); addTopics(place); } }, 'Add topics')),
+    ]),
   ];
 }
 

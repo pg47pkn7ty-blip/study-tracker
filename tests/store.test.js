@@ -3,7 +3,7 @@
 
 import { test, equal, throws, report } from './harness.js';
 import {
-  applyStatus, buildBackup, nameError, parseBackup, parseTopicLines, SCHEMA_VERSION, sessionErrors,
+  applyStatus, buildBackup, nameError, parseBackup, parseTopicLines, SCHEMA_VERSION, searchTopics, sessionErrors,
 } from '../js/store.js';
 import { SYLLABI, syllabusFor } from '../js/syllabus.js';
 
@@ -90,6 +90,24 @@ test('unusable files are refused with a clear reason', () => {
 test('sessions that point to deleted items are kept', () => {
   const { data } = parseBackup(fileWith((f) => { f.data.sessions[0].topicId = 'gone'; f.data.sessions[0].bookId = 'gone'; }), NOW);
   equal([data.sessions[0].minutes, data.sessions[0].bookId, data.sessions[0].topicId], [45, null, null]);
+});
+
+/* Search */
+test('search finds topics by chapter, topic or subtopic, in either spelling', () => {
+  const books = [{ id: 'b', subjectId: 's', name: 'B', chapters: [{ id: 'c1', name: 'Oesophagus' }, { id: 'c2', name: 'Oncology' }, { id: 'c3', name: 'Empty one' }] }];
+  const topics = [
+    { ...T('Achalasia', 'not_started'), bookId: 'b', chapterId: 'c1' },
+    { ...T('Wilms tumour', 'not_started'), bookId: 'b', chapterId: 'c2' },
+    { ...T('Staging', 'not_started', 'Wilms tumour'), bookId: 'b', chapterId: 'c2' },
+    T('Hernia', 'not_started'),
+  ];
+  const find = (q) => searchTopics(q, books, topics).map((g) => [g.number, g.topics.map((t) => t.id)]);
+  equal(find('esophag'), [[1, ['Achalasia']]], 'American spelling');
+  equal(find('WILMS tumor'), [[2, ['Wilms tumour', 'Staging']]], 'case and spelling');
+  equal(find('stag'), [[2, ['Wilms tumour', 'Staging']]], 'subtopic brings its topic');
+  equal(find('hern'), [[null, ['Hernia']]], 'topic without a book');
+  equal(find('empty'), [[3, []]], 'empty chapter');
+  equal([find('zzz'), find('  '), find('-')], [[], [], []]);
 });
 
 /* Syllabus */

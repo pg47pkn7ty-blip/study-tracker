@@ -67,6 +67,11 @@ Log sessions only in the installed app. Safari and the installed app keep separa
 2. Tap the menu (three dots), then **Install app** or **Add to Home screen > Install**. The app's Data screen also shows an **Install app** button when Chrome allows it.
 3. Open the app from the new icon.
 
+## Find a chapter or topic
+
+- Chapters are numbered and folded. Tap one to open it.
+- The search box on Subjects, a subject or a book finds chapters, topics and subtopics. British and American spellings both work.
+
 ## Backups
 
 - **Data > Export data** makes `study-tracker-YYYY-MM-DD.json`. On iPhone choose **Save to Files**, then iCloud Drive. On Android the file goes to Downloads. Move a copy off the phone.
