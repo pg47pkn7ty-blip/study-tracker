@@ -11,6 +11,7 @@ Offline study tracker for one person. Logs study hours and completed topics, and
 | `js/app.js` | Screens, dialogs, timer, export and import |
 | `js/store.js` | IndexedDB wrapper, validation, edits, migrations, backup format |
 | `js/stats.js` | Calculations only |
+| `js/syllabus.js` | Ready-made topic lists, adapted from the NMC curricula |
 | `sw.js` | Service worker. Stores all app files for offline use |
 | `manifest.webmanifest`, `icons/` | Install details and icons |
 | `tests/` | Tests for Node or a browser |

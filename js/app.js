@@ -2,6 +2,7 @@
 
 import * as store from './store.js';
 import * as stats from './stats.js';
+import { syllabusFor } from './syllabus.js';
 
 const { state } = store;
 const fmt = stats.formatMinutes;
@@ -640,6 +641,9 @@ function subjectView(id) {
   const addBook = () => namePrompt({ title: 'Add book', label: 'Book title', submitLabel: 'Add book',
     save: (name) => store.saveBook(null, id, name), message: 'Book added' });
   const loose = state.topics.filter((t) => t.subjectId === id && !t.bookId);
+  const syllabus = syllabusFor(subject);
+  const offerSyllabus = syllabus
+    && !books.some((b) => b.name.toLowerCase() === syllabus.bookName.toLowerCase());
   return [
     h('a', { class: 'back', href: '#/subjects' }, icon('back'), 'Subjects'),
     progressHead(subject, stats.topicProgress(state.topics, (t) => t.subjectId === id),
@@ -650,7 +654,11 @@ function subjectView(id) {
       books.length ? h('ul', { class: 'list' }, books.map((book) => progressRow(
         `#/book/${book.id}`, book, stats.topicProgress(state.topics, (t) => t.bookId === book.id),
         fmt(stats.totalMinutes(state.sessions.filter((x) => x.bookId === book.id))),
-      ))) : empty('No books yet. Add a book to list its chapters and topics.')),
+      ))) : empty('No books yet. Add a book to list its chapters and topics.'),
+      offerSyllabus ? h('div', { class: 'syllabus' },
+        h('button', { type: 'button', class: 'btn wide', 'data-key': 'syllabus',
+          onClick: () => change(() => store.addSyllabus(id, syllabus), 'Syllabus added') }, `Add ${syllabus.bookName}`),
+        h('p', { class: 'small muted' }, `${syllabus.chapters.length} chapters, ${syllabus.chapters.reduce((n, c) => n + c.topics.length, 0)} topics. Your own entries stay as they are.`)) : null),
     h('section', { class: 'section' },
       h('div', { class: 'section-head' }, h('h2', null, books.length ? 'Topics without a book' : 'Topics'),
         h('button', { type: 'button', class: 'link', onClick: () => addTopics(place) }, 'Add topics')),

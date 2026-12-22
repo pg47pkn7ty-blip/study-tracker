@@ -253,6 +253,18 @@ export function saveBook(id, subjectId, name) {
   return commit([put('books', record)]);
 }
 
+/** Add a ready-made syllabus as one book: sections become chapters, entries become topics. */
+export function addSyllabus(subjectId, syllabus) {
+  const siblings = state.books.filter((b) => b.subjectId === subjectId);
+  assertValid({ name: nameError(syllabus.bookName, siblings, null, 'book title') });
+  const chapters = syllabus.chapters.map((c) => ({ id: newId(), name: c.name }));
+  const book = { id: newId(), subjectId, name: syllabus.bookName, chapters, createdAt: stamp() };
+  const topics = syllabus.chapters.flatMap((c, i) => c.topics.map((name) =>
+    newTopic({ subjectId, bookId: book.id, chapterId: chapters[i].id }, name)));
+  return commit([put('books', book), ...topics.map((t) => put('topics', t))])
+    .then((undo) => ({ undo, record: book }));
+}
+
 /** Topics go with the book. Sessions stay under the subject. */
 export function deleteBook(id) {
   return commit([

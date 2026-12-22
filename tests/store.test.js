@@ -5,6 +5,7 @@ import { test, equal, throws, report } from './harness.js';
 import {
   applyStatus, buildBackup, nameError, parseBackup, parseTopicLines, SCHEMA_VERSION, sessionErrors,
 } from '../js/store.js';
+import { SYLLABI, syllabusFor } from '../js/syllabus.js';
 
 const DAY = '2026-12-22';
 const NOW = new Date(2026, 11, 22, 11, 0);
@@ -89,6 +90,18 @@ test('unusable files are refused with a clear reason', () => {
 test('sessions that point to deleted items are kept', () => {
   const { data } = parseBackup(fileWith((f) => { f.data.sessions[0].topicId = 'gone'; f.data.sessions[0].bookId = 'gone'; }), NOW);
   equal([data.sessions[0].minutes, data.sessions[0].bookId, data.sessions[0].topicId], [45, null, null]);
+});
+
+/* Syllabus */
+test('syllabus lists have valid names and no repeats', () => {
+  for (const { bookName, chapters } of SYLLABI) {
+    const names = chapters.flatMap((c) => c.topics);
+    equal(chapters.filter((c) => !c.topics.length || nameError(c.name)).length, 0, bookName);
+    equal(names.filter((n) => nameError(n) || n !== n.trim()), [], bookName);
+    equal(names.filter((n, i) => names.indexOf(n) !== i), [], `${bookName} repeats`);
+    equal(new Set(chapters.map((c) => c.name)).size, chapters.length, bookName);
+  }
+  equal(syllabusFor({ id: 'x', name: 'Plastic Surgery' }), null);
 });
 
 report('store.js');

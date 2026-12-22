@@ -237,6 +237,9 @@ li.sub-item { border-top-color: transparent !important; }
 .notice { margin-bottom: 16px; padding: 12px 14px; border-left: 4px solid var(--amber); background: var(--amber-fill); border-radius: 0 8px 8px 0; }
 .notice .link { color: inherit; text-decoration: underline; }
 
+.syllabus { margin-top: 12px; }
+.syllabus p { margin-top: 8px; }
+
 /* ---------- Statistics ---------- */
 
 .figures { display: grid; grid-template-columns: 1fr 1fr; margin: 16px 0 0; border-top: 1px solid var(--line); }
