@@ -1,0 +1,4 @@
+# Used only if you deploy on Netlify. Plain files, nothing to build.
+[build]
+  command = ""
+  publish = "."
