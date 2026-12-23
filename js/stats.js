@@ -224,6 +224,43 @@ const summarise = (list) => {
   };
 };
 
+/* ---------- Progress of one subject ---------- */
+
+/** Counts for one subject. Topics only. last7 and last30 include today. */
+export function subjectProgress(topics, subjectId, today) {
+  const own = topics.filter((t) => t.subjectId === subjectId && !t.parentId);
+  const since = (days) => own.filter((t) => t.status === 'completed' && t.completedDate
+    && t.completedDate > addDays(today, -days) && t.completedDate <= today).length;
+  const { completed, total, percent } = summarise(own);
+  const inProgress = own.filter((t) => t.status === 'in_progress').length;
+  return { completed, total, percent, inProgress, notStarted: total - completed - inProgress,
+    left: total - completed, last7: since(7), last30: since(30) };
+}
+
+/** Topics completed in each of the last weeks, oldest first. Weeks start on Monday. */
+export function weeklyCompleted(topics, subjectId, today, weeks = 6) {
+  const first = addDays(weekStart(today), -7 * (weeks - 1));
+  const list = Array.from({ length: weeks }, (_, i) => ({ date: addDays(first, 7 * i), count: 0 }));
+  for (const t of topics) {
+    if (t.subjectId !== subjectId || t.parentId || t.status !== 'completed' || !t.completedDate) continue;
+    const i = Math.floor(daysBetween(first, t.completedDate) / 7);
+    if (i >= 0 && i < weeks && t.completedDate <= today) list[i].count += 1;
+  }
+  return list;
+}
+
+/** Topics needed per week to finish by the target. perWeek is null when there is nothing to plan. */
+export function targetPlan(left, target, today) {
+  if (!isDateKey(target)) return { days: null, perWeek: null };
+  const days = daysBetween(today, target);
+  return { days, perWeek: left > 0 && days > 0 ? Math.min(left, Math.ceil(left / (days / 7))) : null };
+}
+
+/** Finish date at the pace of the last 30 days. Null with fewer than 3 topics to judge by. */
+export function forecast(left, last30, today) {
+  return left > 0 && last30 >= 3 ? addDays(today, Math.ceil(left / (last30 / 30))) : null;
+}
+
 /** Topics only. Subtopics are not counted here; see subtopicProgress. */
 export function topicProgress(topics, filter = () => true) {
   return summarise(topics.filter((t) => !t.parentId && filter(t)));

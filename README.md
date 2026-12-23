@@ -67,6 +67,12 @@ Log sessions only in the installed app. Safari and the installed app keep separa
 2. Tap the menu (three dots), then **Install app** or **Add to Home screen > Install**. The app's Data screen also shows an **Install app** button when Chrome allows it.
 3. Open the app from the new icon.
 
+## Progress
+
+- The Progress tab tracks each subject separately: percent, topics in progress, recent pace, next topics, weekly count and every chapter.
+- Set a finish date for a subject to see the topics needed each week.
+- The finish estimate uses the last 30 days and needs at least 3 completed topics.
+
 ## Find a chapter or topic
 
 - Chapters are numbered and folded. Tap one to open it.

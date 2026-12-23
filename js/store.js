@@ -244,6 +244,13 @@ export function deleteSubject(id, { deleteSessions }) {
   ]);
 }
 
+/** A finish date for one subject. An empty date removes it. */
+export function saveTarget(id, date, today) {
+  if (date && !isDateKey(date)) throw new Error('Enter a valid date.');
+  if (date && date <= today) throw new Error('Choose a date after today.');
+  return commit([put('subjects', { ...findSubject(id), targetDate: date || null })]);
+}
+
 export function saveBook(id, subjectId, name) {
   const siblings = state.books.filter((b) => b.subjectId === subjectId);
   assertValid({ name: nameError(name, siblings, id, 'book title') });
@@ -603,7 +610,8 @@ export function parseBackup(text, now = new Date()) {
   const subjects = [];
   data.subjects.forEach((r, i) => {
     const core = base(r, i, 'Subject');
-    subjects.push({ ...core, name: named(r, i, 'Subject', subjects) });
+    subjects.push({ ...core, name: named(r, i, 'Subject', subjects),
+      targetDate: isDateKey(r.targetDate) ? r.targetDate : null });
   });
   const subjectIds = new Set(subjects.map((s) => s.id));
 

@@ -31,6 +31,7 @@ const s = (tag, props, ...children) => build(document.createElementNS(SVG_NS, ta
 const ICONS = {
   today: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3.5 2',
   subjects: 'M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5V5.5ZM12 6v13.5',
+  progress: 'M4 20V4m0 1h13l-3 4 3 4H4',
   stats: 'M5 20v-7M12 20V4M19 20v-10',
   data: 'M12 4v10m0 0-4-4m4 4 4-4M4 16v4h16v-4',
   back: 'M15 5l-7 7 7 7',
@@ -922,6 +923,124 @@ function editTopic(topic) {
   });
 }
 
+/* ================= Progress ================= */
+
+/** One subject at a time. The choice is remembered on the phone. */
+function progressView() {
+  const head = h('header', { class: 'head' }, h('h1', null, 'Progress'));
+  if (!state.subjects.length) {
+    return [head, empty('No subjects yet. Add one to track it.', h('button', { type: 'button', class: 'btn primary', onClick: addSubject }, 'Add subject'))];
+  }
+  const day = today();
+  const subject = store.findSubject(state.meta.progressSubject) || state.subjects[0];
+  const id = subject.id;
+  const pick = async (next) => { await remember('progressSubject', next); render(); };
+  const chooser = state.subjects.length === 1 ? h('h2', null, subject.name)
+    : state.subjects.length <= 3
+      ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Subject' }, state.subjects.map((x) => h('button', {
+        type: 'button', 'aria-pressed': String(x.id === id), 'data-key': `progress-${x.id}`, onClick: () => pick(x.id) }, x.name)))
+      : field('Subject', select(state.subjects.map((x) => [x.id, x.name]), id, { 'data-key': 'progress-subject', onChange: (e) => pick(e.target.value) }));
+
+  const books = state.books.filter((b) => b.subjectId === id);
+  const own = state.topics.filter((t) => t.subjectId === id);
+  const p = stats.subjectProgress(state.topics, id, day);
+  const sessions = state.sessions.filter((x) => x.subjectId === id);
+  if (!p.total) {
+    const syllabus = syllabusFor(subject);
+    const offer = syllabus && !books.some((b) => b.name.toLowerCase() === syllabus.bookName.toLowerCase());
+    return [head, chooser, h('div', { class: 'section' }, empty(`No topics in ${subject.name} yet. Progress is counted in topics.`, offer
+      ? h('button', { type: 'button', class: 'btn primary', 'data-key': 'syllabus', onClick: () => change(() => store.addSyllabus(id, syllabus), 'Syllabus added') }, `Add ${syllabus.bookName}`)
+      : h('a', { class: 'btn primary', href: `#/subject/${id}` }, 'Add topics')))];
+  }
+
+  const target = subject.targetDate || null;
+  const plan = stats.targetPlan(p.left, target, day);
+  const finish = stats.forecast(p.left, p.last30, day);
+  const lastDay = [...stats.minutesByDay(sessions).keys()].sort().pop();
+  const ago = lastDay ? stats.daysBetween(lastDay, day) : null;
+  const figure = (term, value, cls) => h('div', { class: cls || null }, h('dt', null, term), h('dd', null, value));
+
+  const parts = own.filter((t) => !t.parentId);
+  const stack = h('div', { class: 'stack', role: 'img', 'aria-label': `${p.completed} completed, ${p.inProgress} in progress, ${p.notStarted} not started` },
+    [['done', p.completed], ['doing', p.inProgress]].map(([cls, n]) => {
+      const bit = h('i', { class: cls });
+      bit.style.width = `${(n / p.total) * 100}%`;
+      return bit;
+    }));
+
+  const weeks = stats.weeklyCompleted(state.topics, id, day);
+  const most = Math.max(1, ...weeks.map((w) => w.count));
+
+  const row = (name, href, list, open) => {
+    const x = stats.topicProgress(list);
+    return x.total ? h('li', null, h('a', { class: 'row', href, onClick: open }, h('div', { class: 'top' }, h('span', null, name), h('span', null, `${x.completed} of ${x.total}`)),
+      progressBar(x.percent, `${name}, topics completed`, true))) : null;
+  };
+  const chapterRows = books.flatMap((book) => {
+    const inBook = own.filter((t) => t.bookId === book.id);
+    const link = `#/book/${book.id}`;
+    return [
+      ...book.chapters.map((c, i) => row(`${i + 1}. ${c.name}`, link, inBook.filter((t) => t.chapterId === c.id), () => openChapters.add(c.id))),
+      row(book.chapters.length ? `${book.name}, no chapter` : book.name, link, inBook.filter((t) => !t.chapterId), () => openChapters.add(`loose-${book.id}`)),
+    ];
+  });
+  const next = [...parts.filter((t) => t.status === 'in_progress'), ...parts.filter((t) => t.status === 'not_started')].slice(0, 3);
+  const family = next.flatMap((t) => [t, ...own.filter((c) => c.parentId === t.id)]);
+
+  return [
+    head,
+    chooser,
+    h('section', { class: 'section', 'aria-label': `${subject.name} progress` },
+      h('p', { class: 'percent' }, h('strong', null, `${p.percent}%`), ` ${p.completed} of ${plural(p.total, 'topic')}`),
+      stack,
+      h('p', { class: 'small key' }, h('span', { class: 'done' }, `${p.completed} completed`), h('span', { class: 'doing' }, `${p.inProgress} in progress`), h('span', null, `${p.notStarted} not started`))),
+    h('dl', { class: 'figures plain' },
+      figure('Completed, last 7 days', String(p.last7)), figure('Completed, last 30 days', String(p.last30)),
+      figure('Hours, last 7 days', fmt(stats.totalMinutes(sessions, stats.resolveRange('7', day)))), figure('Hours, all time', fmt(stats.totalMinutes(sessions))),
+      figure('Last studied', ago === null ? 'Never' : ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : `${ago} days ago`),
+      figure('Finish at 30-day pace', !p.left ? 'Finished' : finish ? dateLabel(finish, { weekday: false }) : 'Too early to tell')),
+    h('section', { class: 'section' },
+      h('div', { class: 'section-head' }, h('h2', null, 'Target'),
+        h('button', { type: 'button', class: 'link', 'data-key': 'target', onClick: () => editTarget(subject) }, target ? 'Change date' : 'Set date')),
+      !target ? h('p', { class: 'muted' }, 'Set a finish date to see how many topics a week it needs.')
+        : !p.left ? h('p', null, 'All topics completed.')
+          : plan.days <= 0 ? h('p', null, `The target date has passed with ${plural(p.left, 'topic')} left. Set a new date.`)
+            : [h('p', null, h('strong', null, `${plural(plan.perWeek, 'topic')} a week`), ` to finish by ${dateLabel(target)}.`),
+              h('p', { class: 'muted' }, `${plural(plan.days, 'day')} and ${plural(p.left, 'topic')} left. You completed ${p.last7} in the last 7 days.`)]),
+    h('section', { class: 'section' }, h('h2', null, 'Next topics'),
+      family.length ? h('div', { class: 'next' }, topicList(family)) : h('p', { class: 'muted' }, 'Nothing left. All topics are completed.')),
+    h('section', { class: 'section' }, h('h2', null, 'Topics completed each week'),
+      h('ul', { class: 'weeks' }, weeks.map((w, i) => {
+        const bar = h('i');
+        bar.style.width = `${(w.count / most) * 100}%`;
+        return h('li', null, h('span', null, i === weeks.length - 1 ? 'This week' : dateLabel(w.date, { weekday: false })), h('span', { class: 'track' }, bar), h('b', null, String(w.count)));
+      }))),
+    h('section', { class: 'section' }, h('h2', null, 'Chapters'),
+      h('ul', { class: 'list' }, chapterRows, row('Topics without a book', `#/subject/${id}`, own.filter((t) => !t.bookId)))),
+  ];
+}
+
+function editTarget(subject) {
+  const input = h('input', { type: 'date', value: subject.targetDate || '', min: stats.addDays(today(), 1) });
+  const wrap = field('Finish date', input, 'Clear the box to remove the target.');
+  openDialog({
+    title: `${subject.name} target`,
+    body: [wrap],
+    submitLabel: 'Save date',
+    submit: async () => {
+      let undo;
+      try {
+        if (input.validity.badInput) throw new Error('Enter a valid date.');
+        undo = await store.saveTarget(subject.id, input.value, today());
+      } catch (error) {
+        wrap.showError(error.message);
+        return false;
+      }
+      return change(async () => undo, input.value ? 'Target saved' : 'Target removed');
+    },
+  });
+}
+
 /* ================= Statistics ================= */
 
 const view = { preset: '7', from: '', to: '', unit: 'day' };
@@ -1193,11 +1312,11 @@ function dataView() {
 
 /* ================= Router ================= */
 
-const TABS = [['today', 'Today'], ['subjects', 'Subjects'], ['stats', 'Statistics'], ['data', 'Data']];
+const TABS = [['today', 'Today'], ['subjects', 'Subjects'], ['progress', 'Progress'], ['stats', 'Statistics'], ['data', 'Data']];
 const ROUTES = {
   today: ['today', todayView], sessions: ['today', sessionsView],
   subjects: ['subjects', subjectsView], subject: ['subjects', subjectView], book: ['subjects', bookView],
-  stats: ['stats', statsView], data: ['data', dataView],
+  progress: ['progress', progressView], stats: ['stats', statsView], data: ['data', dataView],
 };
 
 let shownRoute = null;

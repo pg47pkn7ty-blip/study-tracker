@@ -58,7 +58,7 @@ test('starting a subtopic starts the topic', () => {
 
 /* Backup */
 const sample = () => ({
-  subjects: [{ id: 's', name: 'General Surgery', createdAt: 1 }],
+  subjects: [{ id: 's', name: 'General Surgery', targetDate: '2027-02-10', createdAt: 1 }],
   books: [{ id: 'b', subjectId: 's', name: 'S Das', chapters: [{ id: 'c', name: 'Breast' }], createdAt: 2 }],
   topics: [
     { ...T('t', 'completed', null, DAY), bookId: 'b', chapterId: 'c' },

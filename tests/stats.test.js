@@ -2,6 +2,7 @@
 
 import { test, equal, report } from './harness.js';
 import {
+  forecast, subjectProgress, targetPlan, weeklyCompleted,
   addDays, averagePerStudyDay, completionBreakdown, dailySeries, daysBetween, exportStatus,
   formatMinutes, hoursBreakdown, isDateKey, minutesByDay, resolveRange, splitSession, streaks,
   subtopicProgress, toDateKey, topicProgress, totalMinutes, weekStart, weeklySeries,
@@ -129,6 +130,23 @@ test('completion counts topics; subtopics have their own count', () => {
   const gs = completionBreakdown(list, subjects, books)[1];
   equal([gs.completed, gs.total, gs.percent], [2, 3, 67]);
   equal(gs.books.map((b) => [b.book?.id ?? null, b.completed, b.total]), [['b1', 1, 2], ['b2', 0, 0], [null, 1, 1]]);
+});
+
+/* Progress of one subject */
+test('subjects are tracked separately, by topic', () => {
+  const D = (id, date, extra) => T(id, 'completed', { completedDate: date, ...extra });
+  const list = [D('a', TODAY), D('b', '2026-12-16'), D('c', '2026-12-15'), D('d', '2026-11-01'), T('e', 'in_progress'), T('f', 'not_started'),
+    D('s', TODAY, { parentId: 'f' }), D('x', TODAY, { subjectId: 'ps' })];
+  equal(subjectProgress(list, 'gs', TODAY), { completed: 4, total: 6, percent: 67, inProgress: 1, notStarted: 1, left: 2, last7: 2, last30: 3 });
+  equal(subjectProgress(list, 'ps', TODAY).total, 1);
+  equal(subjectProgress([], 'gs', TODAY).percent, 0);
+  equal(weeklyCompleted(list, 'gs', TODAY, 3), [{ date: '2026-12-07', count: 0 }, { date: '2026-12-14', count: 2 }, { date: '2026-12-21', count: 1 }]);
+});
+test('target and forecast', () => {
+  equal(targetPlan(20, '2027-01-05', TODAY), { days: 14, perWeek: 10 });
+  equal(targetPlan(5, '2026-12-24', TODAY), { days: 2, perWeek: 5 }, 'never more than what is left');
+  equal([targetPlan(5, null, TODAY).perWeek, targetPlan(5, TODAY, TODAY).perWeek, targetPlan(0, '2027-01-05', TODAY).perWeek], [null, null, null]);
+  equal([forecast(10, 30, TODAY), forecast(10, 2, TODAY), forecast(0, 30, TODAY)], ['2027-01-01', null, null]);
 });
 
 /* Series */

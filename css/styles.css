@@ -294,6 +294,24 @@ thead th { font-weight: 600; }
 .tree ul { margin: 10px 0 0; padding: 0 0 0 14px; list-style: none; }
 .tree ul li + li { margin-top: 10px; }
 
+/* ---------- Progress ---------- */
+
+.figures.plain > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+.figures.plain > div:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--line); }
+.percent strong { font-size: 2.75rem; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; }
+.stack { display: flex; gap: 2px; height: 14px; margin: 8px 0; border-radius: 7px; background: var(--sunk); overflow: hidden; }
+.stack .done { background: var(--accent); }
+.stack .doing { background: var(--amber); }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.key span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--muted); background: var(--sunk); }
+.key .done::before { background: var(--accent); border-color: var(--accent); }
+.key .doing::before { background: var(--amber); border-color: var(--amber); }
+.next, .section > h2 + .list { margin-top: 8px; }
+.weeks { margin: 10px 0 0; padding: 0; list-style: none; }
+.weeks li { display: grid; grid-template-columns: 84px 1fr 32px; align-items: center; gap: 8px; min-height: 30px; }
+.weeks b { text-align: right; font-weight: 600; }
+.weeks i { display: block; height: 14px; border-radius: 0 4px 4px 0; background: var(--accent); }
+
 /* ---------- Tabs ---------- */
 
 .tabs {
