@@ -7,9 +7,9 @@ export const XP = { minute: 1, topic: 50, subtopic: 10, floorPerTopic: 20 };
 
 /** Three daily quests. The first is small on purpose: it fits a duty day. */
 export const QUESTS = [
-  { id: 'hold', name: 'Hold the line', task: 'Study 15 minutes', goal: 15, unit: 'minutes', xp: 15 },
-  { id: 'strike', name: 'Strike once', task: 'Complete 1 topic', goal: 1, unit: 'topics', xp: 25 },
-  { id: 'push', name: 'Go deeper', task: 'Study 60 minutes', goal: 60, unit: 'minutes', xp: 40 },
+  { id: 'hold', name: 'Prove you have a pulse', task: 'Study 15 minutes', goal: 15, unit: 'minutes', xp: 15 },
+  { id: 'strike', name: 'End one topic. Permanently', task: 'Complete 1 topic', goal: 1, unit: 'topics', xp: 25 },
+  { id: 'push', name: 'Become mildly dangerous', task: 'Study 60 minutes', goal: 60, unit: 'minutes', xp: 40 },
 ];
 
 /** Completed main topics per day. */
@@ -78,8 +78,8 @@ export function levelFor(xp) {
 }
 
 /** One title for every five levels. */
-export const TITLES = ['Lamp Bearer', 'Scrub Initiate', 'Dresser', 'House Officer', 'Resident', 'Night Registrar', 'Senior Registrar',
-  'Consultant', 'Chief of Theatre', 'Master Surgeon', 'Keeper of the Tower', 'Legend of the Ward'];
+export const TITLES = ['Holder of Retractors', 'Fetcher of Reports', 'Survivor of Rounds', 'Slayer of One Chapter', 'Night Duty Revenant', 'Registrar of Doom',
+  'Consultant, Allegedly', 'Terror of the Viva', 'Chief of Theatrics', 'Nightmare of the Syllabus', 'Keeper of the Tower', 'Legend, Still on Call'];
 export const titleFor = (level) => TITLES[Math.min(TITLES.length - 1, Math.floor((level - 1) / 5))];
 /** Levels to the next title, or null at the last one. */
 export const toNextTitle = (level) => (level > (TITLES.length - 1) * 5 ? null : 5 - ((level - 1) % 5));

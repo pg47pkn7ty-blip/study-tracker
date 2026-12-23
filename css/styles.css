@@ -441,3 +441,63 @@ dialog.moment { max-width: 360px; margin: auto; padding: 28px 22px 22px; border:
 }
 @keyframes strike { from { transform: scale(1.7); opacity: 0; } }
 .game .chapter .title { font-family: inherit; font-weight: 600; }
+
+/* ---------- Timer first, narrator, guardians ---------- */
+
+.clock.first { margin-top: calc(-1 * (env(safe-area-inset-top) + 12px)); margin-bottom: 20px; padding-top: calc(env(safe-area-inset-top) + 14px); }
+.today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--on-drape-muted); }
+.today-head h1, .game .today-head h1 { font: inherit; font-weight: 600; color: var(--on-drape); letter-spacing: 0; }
+.today-head strong { color: var(--on-drape); font-size: 1.125rem; }
+.clock.first .face { margin-top: 10px; }
+.clock .narrator { max-width: 34ch; min-height: 2.9em; margin: 16px auto 14px; text-align: center; font-size: 1.0625rem; line-height: 1.4; color: var(--on-drape); text-wrap: balance; }
+.game .face .time > div { font-family: "Grenze Gotisch", Georgia, serif; font-weight: 500; font-size: 4rem; line-height: 1; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+
+.quote { font-style: italic; text-wrap: balance; }
+.boss .quote { max-width: 32ch; margin: 10px auto 14px; font-size: 1.125rem; line-height: 1.35; color: #ffd98a; }
+.boss { padding-top: 26px; }
+.boss .looming { width: 214px; }
+.boss h2 { font-size: 2.5rem; }
+.strength { display: flex; gap: 2px; height: 12px; margin-top: 8px; }
+.strength i { flex: 1 1 0; min-width: 0; background: var(--sunk); }
+.strength .up { background: #d9534c; }
+.boss .strength { height: 18px; }
+.floor .strength { height: 8px; }
+
+dialog.moment { width: calc(100% - 32px); background: #0f1d1a; }
+.moment .quote { margin: 8px 0 12px; font-size: 1.125rem; color: #ffd98a; }
+.moment .strength { height: 16px; }
+.entrance .mask { width: 210px; }
+.entrance .btn-row { margin-top: 20px; }
+.entrance .btn-row .btn { margin: 0; min-width: 0; flex: 1 1 110px; }
+dialog.moment::backdrop { background: rgb(3 9 8 / 0.86); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .looming { animation: loom 5s ease-in-out infinite; }
+  .looming .eye, .entrance .eye { animation: ember 2.8s steps(6) infinite; }
+  .moment[open] { animation: quake 0.45s linear 0.12s; }
+  .moment[open] .quote { animation: speak 0.5s ease-out 0.55s both; }
+}
+@keyframes loom { 50% { transform: translateY(-5px) scale(1.025); } }
+@keyframes ember { 0%, 100% { opacity: 1; } 45% { opacity: 0.72; } 60% { opacity: 1; } 75% { opacity: 0.85; } }
+@keyframes quake { 0%, 100% { transform: none; } 20% { transform: translate(-7px, 3px); } 40% { transform: translate(6px, -4px); } 60% { transform: translate(-4px, 2px); } 80% { transform: translate(2px, -1px); } }
+@keyframes speak { from { opacity: 0; } }
+
+/* ---------- Popups ---------- */
+
+.mode.wide { max-width: none; }
+.taunt {
+  position: fixed; z-index: 12; top: calc(env(safe-area-inset-top) + 8px); left: 10px; right: 10px; max-width: 600px; margin: 0 auto;
+  background: #f1ead9; color: #17211e; border-left: 6px solid #c8453f; box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+}
+.taunt-body { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; background: none; color: inherit; text-align: left; font-size: 1.0625rem; line-height: 1.35; }
+.taunt-body svg { width: 64px; height: auto; }
+.taunt-body b { display: block; margin-bottom: 2px; font-family: "Grenze Gotisch", Georgia, serif; font-size: 1.25rem; line-height: 1.1; color: #8e2b27; }
+.taunt .btn.btn.primary { display: flex; width: calc(100% - 28px); min-height: 44px; margin: 0 14px 12px; background: #17302b; border-color: #17302b; color: #ffd98a; }
+/* Low by default, so the timer stays visible. High when a message with Undo is showing. */
+.taunt.low { top: auto; bottom: calc(env(safe-area-inset-bottom) + 72px); }
+@media (prefers-reduced-motion: no-preference) {
+  .taunt.low { animation: rise 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+  .taunt:not(.low) { animation: barge 0.38s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+}
+@keyframes barge { from { transform: translateY(-130%); } }
+@keyframes rise { from { transform: translateY(130%); } }

@@ -82,7 +82,9 @@ An original levelling game on top of the tracker. Turn it off or on under Data. 
 - **Levels:** level 2 needs 100 XP, and each level after it needs 25 more than the last. A new title comes every five levels.
 - **Tower:** each chapter with topics is a floor with a guardian. Completing topics wears it down.
 
-Rules are in `js/quest.js`, drawings in `js/guardians.js`. Font: Grenze Gotisch, SIL Open Font License (`fonts/OFL.txt`).
+Rules are in `js/quest.js`, drawings in `js/guardians.js`, the narrator in `js/voice.js`, and the popups in `js/taunts.js`.
+
+**Popups** appear only while the app is open. No line repeats until all of its kind were shown. Change the pace or turn them off under Data. Font: Grenze Gotisch, SIL Open Font License (`fonts/OFL.txt`).
 
 ## Find a chapter or topic
 
