@@ -364,3 +364,80 @@ dialog .extra .btn { flex: 1 1 130px; }
 @media (forced-colors: active) {
   .bar > i, .status button[aria-pressed="true"], .segmented button[aria-pressed="true"] { forced-color-adjust: none; }
 }
+
+/* ---------- Game mode: a surgeon's tower at night. Ink green, brass, ember. ---------- */
+
+@font-face {
+  font-family: "Grenze Gotisch"; src: url("../fonts/grenze-gotisch.woff2") format("woff2");
+  font-weight: 100 900; font-display: swap;
+}
+
+.tabs a { min-width: 0; font-size: 0.6875rem; }
+.mode { max-width: 240px; margin-top: 10px; }
+
+:root.game {
+  color-scheme: dark;
+  --linen: #0b1614; --surface: #142420; --sunk: #21352f; --ink: #f1ead9; --muted: #a9b8b0; --line: #34483f;
+  --accent: #e0ab48; --on-accent: #1c1404; --amber: #f08a5d; --amber-fill: #46261a; --danger: #ff9486;
+  --drape: #17302b; --on-drape: #f1ead9; --on-drape-muted: #b7c8bf; --drape-line: #3f5d53; --drape-tick: #35524a; --drape-tick-on: #ffc861; --focus: #9cc7ff;
+}
+.game h1, .game .title, .game .boss h2, .game .moment h2, .crest b { font-family: "Grenze Gotisch", Georgia, serif; font-weight: 600; letter-spacing: 0; }
+.game h1 { font-size: 2.25rem; line-height: 1.05; }
+.game .btn, .game .segmented, .game input, .game select, .game textarea { border-radius: 3px; }
+.game .list, .game .chart, .game .empty { border-radius: 4px; }
+.game .btn.primary { color: var(--on-accent); }
+.game .clock { border-block: 1px solid var(--drape-line); }
+.game .clock .btn { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.game .clock .btn.quiet { background: transparent; border-color: var(--drape-line); color: var(--on-drape); }
+
+.hero { margin-bottom: 18px; }
+.hero-top { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; }
+.crest { position: relative; flex: none; display: block; width: 92px; }
+.crest svg { display: block; width: 100%; height: auto; }
+.crest b { position: absolute; inset: 0 0 8%; display: grid; place-items: center; color: #ffd98a; font-size: 2.125rem; line-height: 1; }
+.crest.big { width: 164px; margin: 0 auto; }
+.crest.big b { font-size: 3.75rem; }
+.hero-info { flex: 1; min-width: 0; }
+.hero-info .title { display: block; font-size: 1.75rem; line-height: 1.05; }
+.hero-info .small { display: block; margin-top: 4px; }
+.quests { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.quests li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.quests li > span > b, .quests li > span > .small { display: block; }
+.quests .mark { display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--muted); transform: rotate(45deg); }
+.quests .mark svg { width: 20px; height: 20px; transform: rotate(-45deg); }
+.quests .done .mark { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.quests .xp { font-weight: 650; color: var(--accent); }
+.quests + p { margin-top: 8px; }
+
+.sheet { text-align: center; }
+.sheet h1 { margin: 8px 0 10px; }
+.sheet p { margin-top: 6px; }
+.figures .how { font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
+.seven { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.seven li { display: grid; place-items: center; height: 40px; border: 1px solid var(--line); color: var(--muted); font-size: 0.875rem; }
+.seven .on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
+
+.boss { margin-top: 8px; padding: 18px 16px 20px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid #c8453f; }
+.boss svg { display: block; width: 168px; height: auto; margin: 0 auto 6px; }
+.boss h2 { font-size: 2rem; line-height: 1.1; }
+.boss p { margin-top: 4px; }
+.boss .btn { margin-top: 14px; }
+.boss .bar, .floor .bar { background: var(--sunk); }
+.boss .bar > i, .floor .bar > i { background: #d9534c; }
+.floors { margin-top: 8px; }
+.floor { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 12px; }
+.floor svg { width: 52px; height: auto; }
+.floor b, .floor span > .small { display: block; }
+.floor.cleared > .small { color: var(--accent); font-weight: 650; }
+
+dialog.moment { max-width: 360px; margin: auto; padding: 28px 22px 22px; border: 1px solid #e0ab48; border-radius: 4px; text-align: center; }
+.moment h2 { padding: 10px 0 6px; font-size: 2.5rem; line-height: 1.05; }
+.moment p { margin-top: 4px; }
+.moment .title { font-size: 1.5rem; color: var(--accent); }
+.moment .btn { margin-top: 18px; min-width: 180px; }
+.moment .mask { width: 170px; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .moment[open] > :first-child { animation: strike 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+}
+@keyframes strike { from { transform: scale(1.7); opacity: 0; } }
+.game .chapter .title { font-family: inherit; font-weight: 600; }

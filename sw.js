@@ -1,7 +1,7 @@
 // sw.js: stores every app file on the device so the app opens with no network.
 // After you change any app file, raise VERSION. Phones then fetch the new files.
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const PREFIX = 'study-tracker-';
 const CACHE = PREFIX + VERSION;
 
@@ -12,6 +12,9 @@ const FILES = [
   'js/store.js',
   'js/stats.js',
   'js/syllabus.js',
+  'js/quest.js',
+  'js/guardians.js',
+  'fonts/grenze-gotisch.woff2',
   'manifest.webmanifest',
   'icons/icon.svg',
   'icons/icon-192.png',

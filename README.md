@@ -73,6 +73,17 @@ Log sessions only in the installed app. Safari and the installed app keep separa
 - Set a finish date for a subject to see the topics needed each week.
 - The finish estimate uses the last 30 days and needs at least 3 completed topics.
 
+## Game mode
+
+An original levelling game on top of the tracker. Turn it off or on under Data. It changes no records.
+
+- **XP:** 1 per study minute, 50 per topic, 10 per subtopic. Clearing a floor gives 20 per topic on it. All of it is worked out from your records, so undoing something takes its XP back.
+- **Daily quests:** 15 minutes (15 XP), 1 topic (25 XP), 60 minutes (40 XP). There is no penalty for a missed day.
+- **Levels:** level 2 needs 100 XP, and each level after it needs 25 more than the last. A new title comes every five levels.
+- **Tower:** each chapter with topics is a floor with a guardian. Completing topics wears it down.
+
+Rules are in `js/quest.js`, drawings in `js/guardians.js`. Font: Grenze Gotisch, SIL Open Font License (`fonts/OFL.txt`).
+
 ## Find a chapter or topic
 
 - Chapters are numbered and folded. Tap one to open it.

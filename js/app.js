@@ -3,6 +3,8 @@
 import * as store from './store.js';
 import * as stats from './stats.js';
 import { syllabusFor } from './syllabus.js';
+import * as quest from './quest.js';
+import { crest, guardian, guardianName } from './guardians.js';
 
 const { state } = store;
 const fmt = stats.formatMinutes;
@@ -31,6 +33,7 @@ const s = (tag, props, ...children) => build(document.createElementNS(SVG_NS, ta
 const ICONS = {
   today: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3.5 2',
   subjects: 'M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5V5.5ZM12 6v13.5',
+  tower: 'M7 21V8L5 6V3h3v2h2.5V3h3v2H16V3h3v3l-2 2v13ZM4 21h16M10.5 21v-4a1.5 1.5 0 0 1 3 0v4M12 9v3',
   progress: 'M4 20V4m0 1h13l-3 4 3 4H4',
   stats: 'M5 20v-7M12 20V4M19 20v-10',
   data: 'M12 4v10m0 0-4-4m4 4 4-4M4 16v4h16v-4',
@@ -105,18 +108,20 @@ function saveProblem(error) {
 }
 
 /** Run a change, redraw, and offer Undo when a message is given. */
-async function change(run, message, extraActions = () => []) {
+async function change(run, message, extraActions = () => [], { celebrate = true } = {}) {
   try {
+    const before = gameOn() ? quest.xpTotal(state) : null;
     const result = await run();
     const undo = Array.isArray(result) ? result : result?.undo;
     if (message) {
       const text = typeof message === 'function' ? message(result) : message;
-      const undoAction = ['Undo', () => change(() => store.commit(undo), 'Undone', () => null)];
+      const undoAction = ['Undo', () => change(() => store.commit(undo), 'Undone', () => null, { celebrate: false })];
       const extra = extraActions(result);
       toast(text, extra ? [...extra, undoAction] : []);
     } else hideToast();
     channel?.postMessage('changed');
     render();
+    if (before && celebrate) announce(before, quest.xpTotal(state));
     return true;
   } catch (error) {
     saveProblem(error);
@@ -512,6 +517,7 @@ function todayView() {
     head,
     installNotice(),
     backupNotice(true),
+    gameOn() ? heroPanel(day) : null,
     h('section', { class: 'clock', 'aria-label': 'Timer' },
       picker.node,
       clockFace(running),
@@ -537,6 +543,132 @@ function todayView() {
         ? h('ul', { class: 'list' }, todays.map(sessionRow))
         : empty('Nothing logged today. Start the timer or tap a duration above.')),
   ];
+}
+
+/* ================= The levelling game ================= */
+
+const gameOn = () => state.meta.gameOff !== true;
+const drawing = (parts, viewBox, props = {}) => s('svg', { viewBox, 'aria-hidden': 'true', ...props }, parts.map(([tag, a]) => s(tag, a)));
+
+/** Level, today's quests and the guardian in front of you. */
+function heroPanel(day) {
+  const xp = quest.xpTotal(state);
+  const now = quest.levelFor(xp.total);
+  const minutes = stats.minutesByDay(state.sessions).get(day) || 0;
+  const quests = quest.dailyQuests(minutes, quest.topicsByDay(state.topics).get(day) || 0);
+  const cleared = quests.filter((q) => q.done).length;
+  const { current } = stats.streaks(state.sessions, day);
+  return h('section', { class: 'hero', 'aria-label': 'Level and daily quests' },
+    h('a', { class: 'hero-top', href: '#/hero', 'aria-label': `Level ${now.level}, ${quest.titleFor(now.level)}. Open character sheet` },
+      h('span', { class: 'crest' }, drawing(crest(), '0 0 100 104'), h('b', null, String(now.level))),
+      h('span', { class: 'hero-info' }, h('b', { class: 'title' }, quest.titleFor(now.level)),
+        progressBar(now.percent, 'Progress to the next level'),
+        h('span', { class: 'small muted' }, `${now.left} XP to level ${now.level + 1}${current ? `. Streak ${plural(current, 'day')}` : ''}`))),
+    h('div', { class: 'section-head' }, h('h2', null, 'Daily quests'), h('span', { class: 'muted' }, cleared === 3 ? 'All cleared' : `${cleared} of 3`)),
+    h('ul', { class: 'quests' }, quests.map((q) => h('li', { class: q.done ? 'done' : null },
+      h('span', { class: 'mark', 'aria-hidden': 'true' }, q.done ? statusIcon('completed') : null),
+      h('span', null, h('b', null, q.name), h('span', { class: 'small muted' }, q.done ? `${q.task}. Done` : q.unit === 'minutes' ? `${q.task}: ${q.now} so far` : q.task)),
+      h('span', { class: 'xp' }, `+${q.xp} XP`)))),
+    minutes < 15 ? h('p', { class: 'small muted' }, 'On duty today? The first quest alone keeps your streak.') : null);
+}
+
+/** Character sheet. */
+function heroView() {
+  const day = today();
+  const xp = quest.xpTotal(state);
+  const now = quest.levelFor(xp.total);
+  const next = quest.toNextTitle(now.level);
+  const row = (name, value) => h('li', null, h('div', { class: 'line' }, h('span', null, name), h('b', null, `${value} XP`)));
+  return [
+    h('a', { class: 'back', href: '#/today' }, icon('back'), 'Today'),
+    h('section', { class: 'sheet' },
+      h('span', { class: 'crest big' }, drawing(crest(), '0 0 100 104'), h('b', null, String(now.level))),
+      h('h1', null, quest.titleFor(now.level)),
+      progressBar(now.percent, 'Progress to the next level'),
+      h('p', { class: 'muted' }, `${xp.total} XP. ${now.left} to level ${now.level + 1}.`),
+      next ? h('p', null, `Next title in ${plural(next, 'level')}: ${quest.titleFor(now.level + next)}`) : null),
+    h('dl', { class: 'figures plain' }, quest.attributes(state, day).map((a) =>
+      h('div', null, h('dt', null, a.name), h('dd', null, String(a.value)), h('dd', { class: 'how' }, a.how)))),
+    h('section', { class: 'section' }, h('h2', null, 'Last seven days'),
+      h('ol', { class: 'seven' }, quest.lastSeven(state.sessions, day).map((d) => h('li', { class: d.studied ? 'on' : null, 'aria-label': `${dateLabel(d.date)}: ${d.studied ? 'studied' : 'no study'}` },
+        dateLabel(d.date).split(/[ ,]/)[0].slice(0, 2))))),
+    h('section', { class: 'section' }, h('h2', null, 'Where your XP came from'),
+      h('ul', { class: 'list tree' }, row('Study minutes, 1 each', xp.study), row('Topics 50, subtopics 10', xp.topics), row('Daily quests', xp.quests), row('Floors cleared', xp.floors))),
+  ];
+}
+
+function enterFloor(floor) {
+  openChapters.add(floor.id);
+  location.hash = `#/book/${floor.bookId}`;
+}
+
+/** One tower per subject. Chapters are floors; completing topics wears their guardians down. */
+function towerView() {
+  const head = h('header', { class: 'head' }, h('h1', null, 'The Tower'));
+  if (!gameOn()) return [head, empty('Game mode is off.', h('a', { class: 'btn primary', href: '#/data' }, 'Open Data'))];
+  if (!state.subjects.length) return [head, empty('No subjects yet. Add one to raise its tower.', h('button', { type: 'button', class: 'btn primary', onClick: addSubject }, 'Add subject'))];
+  const subject = store.findSubject(state.meta.progressSubject) || state.subjects[0];
+  const chooser = subjectChooser(subject.id);
+  const floors = quest.floorsOf(subject.id, state.books, state.topics);
+  if (!floors.length) {
+    const syllabus = syllabusFor(subject);
+    const offer = syllabus && !state.books.some((b) => b.subjectId === subject.id && b.name.toLowerCase() === syllabus.bookName.toLowerCase());
+    return [head, chooser, h('div', { class: 'section' }, empty('This tower has no floors yet. Each chapter with topics becomes a floor.', offer
+      ? h('button', { type: 'button', class: 'btn primary', 'data-key': 'syllabus', onClick: () => change(() => store.addSyllabus(subject.id, syllabus), 'Syllabus added') }, `Add ${syllabus.bookName}`)
+      : h('a', { class: 'btn primary', href: `#/subject/${subject.id}` }, 'Open subject')))];
+  }
+  const offset = state.subjects.indexOf(subject) * 5;
+  const face = (f) => f.number - 1 + offset;
+  const now = quest.facing(floors);
+  const cleared = floors.filter((f) => f.cleared).length;
+  const health = (f) => progressBar((f.left / f.total) * 100, `${guardianName(face(f))}, strength left`);
+  return [
+    head,
+    chooser,
+    h('p', { class: 'section' }, `${cleared} of ${plural(floors.length, 'floor')} cleared.`),
+    now ? h('section', { class: 'boss' },
+      drawing(guardian(face(now)), '-6 -4 112 104'),
+      h('h2', null, guardianName(face(now))),
+      h('p', null, `Floor ${now.number}: ${now.name}`),
+      health(now),
+      h('p', { class: 'small' }, `${plural(now.left, 'topic')} left of ${now.total}. Reward: ${now.total * quest.XP.floorPerTopic} XP`),
+      h('button', { type: 'button', class: 'btn primary', 'data-key': 'enter', onClick: () => enterFloor(now) }, 'Face the guardian'))
+      : h('section', { class: 'boss' }, h('h2', null, 'The tower is yours'), h('p', null, 'Every guardian has fallen.')),
+    h('p', { class: 'small muted section' }, 'Take the floors in any order.'),
+    h('ul', { class: 'list floors' }, floors.map((f) => h('li', null, h('button', { type: 'button', class: `row floor${f.cleared ? ' cleared' : ''}`, 'data-key': `floor-${f.id}`, onClick: () => enterFloor(f) },
+      drawing(guardian(face(f), f.cleared), '-6 -4 112 104'),
+      h('span', null, h('b', null, `${f.number}. ${f.name}`), h('span', { class: 'small muted' }, f.cleared ? `${guardianName(face(f))} has fallen` : guardianName(face(f))), f.cleared ? null : health(f)),
+      h('span', { class: 'small' }, f.cleared ? 'Cleared' : `${f.left} left`))))),
+  ];
+}
+
+/** Level-ups and fallen guardians get a moment of their own. */
+function announce(before, after) {
+  const from = quest.levelFor(before.total).level;
+  const to = quest.levelFor(after.total).level;
+  const old = new Set(before.cleared.map((f) => f.id));
+  const fallen = after.cleared.find((f) => !old.has(f.id) && state.topics.some((t) => t.chapterId === f.id));
+  if (to <= from && !fallen) return;
+  const book = fallen && store.findBook(fallen.bookId);
+  const index = fallen ? fallen.number - 1 + Math.max(0, state.subjects.findIndex((x) => x.id === book.subjectId)) * 5 : 0;
+  const promoted = to > from && quest.titleFor(to) !== quest.titleFor(from);
+  const dialog = h('dialog', { class: 'moment', 'aria-labelledby': 'moment-title' },
+    fallen ? drawing(guardian(index, true), '-6 -4 112 104', { class: 'mask' }) : h('span', { class: 'crest big' }, drawing(crest(), '0 0 100 104'), h('b', null, String(to))),
+    h('h2', { id: 'moment-title' }, fallen ? `${guardianName(index)} has fallen` : `Level ${to}`),
+    fallen ? h('p', null, `Floor cleared: ${fallen.name}. +${fallen.total * quest.XP.floorPerTopic} XP`) : null,
+    to > from ? h('p', null, fallen ? `You reached level ${to}.` : `${after.total} XP earned so far.`) : null,
+    promoted ? h('p', { class: 'title' }, `New title: ${quest.titleFor(to)}`) : null,
+    h('button', { type: 'button', class: 'btn primary', onClick: () => dialog.close() }, 'Continue'));
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+    if (!document.querySelector('dialog[open]')) document.body.classList.remove('locked');
+  });
+  // A form that caused the change closes first.
+  setTimeout(() => {
+    document.body.append(dialog);
+    document.body.classList.add('locked');
+    dialog.showModal();
+  }, 60);
 }
 
 function confirmDiscard() {
@@ -925,7 +1057,17 @@ function editTopic(topic) {
 
 /* ================= Progress ================= */
 
-/** One subject at a time. The choice is remembered on the phone. */
+/** Subject switch shared by Progress and the Tower. The choice is remembered on the phone. */
+function subjectChooser(id) {
+  const pick = async (next) => { await remember('progressSubject', next); render(); };
+  if (state.subjects.length === 1) return h('h2', null, state.subjects[0].name);
+  return state.subjects.length <= 3
+    ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Subject' }, state.subjects.map((x) => h('button', {
+      type: 'button', 'aria-pressed': String(x.id === id), 'data-key': `progress-${x.id}`, onClick: () => pick(x.id) }, x.name)))
+    : field('Subject', select(state.subjects.map((x) => [x.id, x.name]), id, { 'data-key': 'progress-subject', onChange: (e) => pick(e.target.value) }));
+}
+
+/** One subject at a time. */
 function progressView() {
   const head = h('header', { class: 'head' }, h('h1', null, 'Progress'));
   if (!state.subjects.length) {
@@ -934,12 +1076,7 @@ function progressView() {
   const day = today();
   const subject = store.findSubject(state.meta.progressSubject) || state.subjects[0];
   const id = subject.id;
-  const pick = async (next) => { await remember('progressSubject', next); render(); };
-  const chooser = state.subjects.length === 1 ? h('h2', null, subject.name)
-    : state.subjects.length <= 3
-      ? h('div', { class: 'segmented', role: 'group', 'aria-label': 'Subject' }, state.subjects.map((x) => h('button', {
-        type: 'button', 'aria-pressed': String(x.id === id), 'data-key': `progress-${x.id}`, onClick: () => pick(x.id) }, x.name)))
-      : field('Subject', select(state.subjects.map((x) => [x.id, x.name]), id, { 'data-key': 'progress-subject', onChange: (e) => pick(e.target.value) }));
+  const chooser = subjectChooser(id);
 
   const books = state.books.filter((b) => b.subjectId === id);
   const own = state.topics.filter((t) => t.subjectId === id);
@@ -1271,7 +1408,7 @@ function importData(input) {
       ],
       submitLabel: 'Replace data',
       danger: true,
-      submit: () => change(() => store.restoreBackup(backup), 'Data imported'),
+      submit: () => change(() => store.restoreBackup(backup), 'Data imported', undefined, { celebrate: false }),
     });
   }).catch((error) => {
     openDialog({ title: 'Import failed', body: h('p', { role: 'alert' }, error.message), submitLabel: 'Close', submit: () => true });
@@ -1303,6 +1440,10 @@ function dataView() {
         render();
       } }, 'Install app')) : null,
     installNotice() ? h('div', { class: 'section' }, installNotice()) : null,
+    h('section', { class: 'section' }, h('h2', null, 'Game mode'),
+      h('p', { class: 'muted' }, 'Levels, daily quests and the Tower. Turning it off hides them and changes no records.'),
+      h('div', { class: 'segmented mode', role: 'group', 'aria-label': 'Game mode' }, [[false, 'On'], [true, 'Off']].map(([off, text]) => h('button', {
+        type: 'button', 'aria-pressed': String(gameOn() !== off), 'data-key': `game-${text}`, onClick: async () => { await remember('gameOff', off); render(); } }, text)))),
     h('section', { class: 'section' }, h('h2', null, 'Storage'),
       h('p', { class: 'muted' }, storageProtected === null ? 'This browser does not report storage protection.'
         : storageProtected ? 'Protected. The browser will not clear this data by itself when space runs low.'
@@ -1312,11 +1453,11 @@ function dataView() {
 
 /* ================= Router ================= */
 
-const TABS = [['today', 'Today'], ['subjects', 'Subjects'], ['progress', 'Progress'], ['stats', 'Statistics'], ['data', 'Data']];
+const TABS = [['today', 'Today'], ['subjects', 'Subjects'], ['tower', 'Tower'], ['progress', 'Progress'], ['stats', 'Stats'], ['data', 'Data']];
 const ROUTES = {
   today: ['today', todayView], sessions: ['today', sessionsView],
   subjects: ['subjects', subjectsView], subject: ['subjects', subjectView], book: ['subjects', bookView],
-  progress: ['progress', progressView], stats: ['stats', statsView], data: ['data', dataView],
+  hero: ['today', heroView], tower: ['tower', towerView], progress: ['progress', progressView], stats: ['stats', statsView], data: ['data', dataView],
 };
 
 let shownRoute = null;
@@ -1328,9 +1469,11 @@ function render() {
   const main = document.getElementById('view');
   const focusKey = main.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   shownDay = today();
+  document.documentElement.classList.toggle('game', gameOn());
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.dataset.plain ||= m.content; m.content = gameOn() ? '#0b1614' : m.dataset.plain; });
   main.replaceChildren(...[screen(id)].flat(Infinity).filter(Boolean));
 
-  document.getElementById('tabs').replaceChildren(...TABS.map(([key, label]) =>
+  document.getElementById('tabs').replaceChildren(...TABS.filter(([key]) => key !== 'tower' || gameOn()).map(([key, label]) =>
     h('a', { href: `#/${key}`, 'aria-current': key === tab ? 'page' : null }, icon(key), label)));
 
   if (shownRoute !== location.hash) {
